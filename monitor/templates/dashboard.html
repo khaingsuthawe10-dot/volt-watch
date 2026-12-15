@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>VoltWatch - Switchgear Live Monitor</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 15px; }
+        .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin: 20px 0; }
+        .card { background: #1e293b; padding: 20px; border-radius: 10px; border-left: 4px solid #38bdf8; }
+        .card h3 { margin: 0; font-size: 14px; color: #94a3b8; }
+        .card p { margin: 10px 0 0; font-size: 28px; font-weight: bold; }
+        .alert-box { background: #7f1d1d; border-left-color: #ef4444; color: #fecaca; }
+        .normal-box { background: #14532d; border-left-color: #22c55e; color: #bbf7d0; }
+        .chart-container { background: #1e293b; padding: 20px; border-radius: 10px; height: 350px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h2>VoltWatch | Industrial Switchgear Monitoring</h2>
+        <span id="panel-title">Panel: Main-Switchgear-01</span>
+    </div>
+    <div class="cards">
+        <div class="card"><h3>VOLTAGE (V)</h3><p id="v-val">-- V</p></div>
+        <div class="card"><h3>CURRENT (A)</h3><p id="c-val">-- A</p></div>
+        <div class="card"><h3>TEMPERATURE (°C)</h3><p id="t-val">-- °C</p></div>
+        <div class="card normal-box" id="status-card"><h3>SYSTEM STATUS</h3><p id="s-val">NORMAL</p></div>
+    </div>
+    <div class="chart-container"><canvas id="liveChart"></canvas></div>
+    <script>
+        const ctx = document.getElementById('liveChart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: [], datasets: [
+                { label: 'Voltage (V)', data: [], borderColor: '#38bdf8', tension: 0.3 },
+                { label: 'Temp (°C)', data: [], borderColor: '#f59e0b', tension: 0.3 }
+            ]},
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { grid: { color: '#334155' } } } }
+        });
+        async function fetchData() {
+            const res = await fetch('/api/data/');
+            const data = await res.json();
+            if (data.readings.length > 0) {
+                const latest = data.readings[data.readings.length - 1];
+                document.getElementById('v-val').innerText = latest.voltage + ' V';
+                document.getElementById('c-val').innerText = latest.current + ' A';
+                document.getElementById('t-val').innerText = latest.temperature + ' °C';
+                const card = document.getElementById('status-card');
+                const sVal = document.getElementById('s-val');
+                if (latest.is_alert) {
+                    card.className = 'card alert-box'; sVal.innerText = 'WARNING ALERT!';
+                } else {
+                    card.className = 'card normal-box'; sVal.innerText = 'NORMAL';
+                }
+                chart.data.labels = data.readings.map(r => r.time);
+                chart.data.datasets[0].data = data.readings.map(r => r.voltage);
+                chart.data.datasets[1].data = data.readings.map(r => r.temperature);
+                chart.update();
+            }
+        }
+        setInterval(fetchData, 2000);
+        fetchData();
+    </script>
+</body>
+</html>
